@@ -28,3 +28,18 @@ test('digest includes a lead that arrived at 1 AM IST', async () => {
   assert.equal(res.body.count, 1);
   });
 });
+
+// 2. "Leads today" counter drops to zero on the live site.
+test('leads-today count comes from the database, not process memory', async () => {
+  // 24 Dec 2026, 10:00 IST. A lead already in the DB (created by another
+  // Lambda copy, or before this copy restarted) must still be counted.
+  await withServer({ clock: () => new Date('2026-12-24T04:30:00Z') }, async (t) => {
+    const insert = t.db.prepare(
+      "INSERT INTO leads (name, email, message, team, created_at) VALUES (?, 'a@mail.example', 'Hi', 'sales', ?)",
+    );
+    insert.run('Early Today', '2026-12-23T19:00:00.000Z'); // 24 Dec 00:30 IST
+    insert.run('Yesterday', '2026-12-23T18:00:00.000Z'); // 23 Dec 23:30 IST
+    const res = await t.request('/api/stats');
+    assert.equal(res.body.leadsToday, 1);
+  });
+});
