@@ -53,6 +53,13 @@ test('enquiry form rejects whitespace-only name and message', async () => {
   await t.close();
 });
 
+test('listing leads without a signed-in user is rejected', async () => {
+  const t = await startTestServer();
+  const res = await t.request('/api/leads');
+  assert.equal(res.status, 401);
+  await t.close();
+});
+
 test('admin can list leads', async () => {
   const t = await startTestServer();
   addUser(t.db, { id: 1, role: 'admin', team: 'sales' });
