@@ -4,8 +4,10 @@ const SALES_HEAD = 'sales-head@leaddesk.example';
 // The daily summary covers "yesterday" in India (IST).
 export function digestWindow(now = new Date()) {
   const ymd = new Date(now.getTime() - 24 * 60 * 60 * 1000 + IST_OFFSET_MS).toISOString().slice(0, 10);
-  // The server runs in the Mumbai region, so local midnight is IST midnight.
-  const start = new Date(`${ymd}T00:00:00`);
+  // Pin both ends to IST explicitly: the server's own timezone is not IST
+  // (Lambda clocks run in UTC even in the Mumbai region), so a bare
+  // "T00:00:00" would start the window at 05:30 IST and drop night leads.
+  const start = new Date(`${ymd}T00:00:00+05:30`);
   const end = new Date(`${ymd}T23:59:59.999+05:30`);
   return { ymd, start, end };
 }

@@ -21,7 +21,15 @@ export async function startTestServer({ clock } = {}) {
     return { status: res.status, body: await res.json().catch(() => null) };
   }
 
-  return { db, request, close: () => new Promise((r) => server.close(r)) };
+  return {
+    db,
+    request,
+    close: () =>
+      new Promise((r) => {
+        server.closeAllConnections();
+        server.close(r);
+      }),
+  };
 }
 
 export function addUser(db, { id, role, team }) {
