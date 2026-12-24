@@ -16,6 +16,10 @@ npm install
 npm run seed      # creates data/lead-desk.db with sample users and leads
 ```
 
+Seeding also applies any pending migrations, so a separate `npm run migrate`
+is not needed on a fresh setup. If the database already has users, seeding
+leaves it untouched; delete `data/lead-desk.db` first to reseed from scratch.
+
 Run the API and the web app in two terminals:
 
 ```bash
