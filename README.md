@@ -29,6 +29,10 @@ Run the tests:
 npm test
 ```
 
+The suite includes regression tests for the production incidents documented
+in [INCIDENTS.md](INCIDENTS.md); see [TRANSCRIPT.md](TRANSCRIPT.md) for how
+AI assistance was used during that work.
+
 ## Using the app
 
 There is no login screen. Pick a user from the "Signed in as" menu at the top; the web app sends that user's id in the `x-user-id` header.
