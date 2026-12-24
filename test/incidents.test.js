@@ -72,3 +72,27 @@ test('leads list uses a constant number of queries, not one per lead', async () 
     assert.ok(queries <= 3, `expected <=3 queries, got ${queries}`);
   });
 });
+
+// 4. A sales manager can see Accounts-team leads.
+test('manager sees only their own team, in list and detail', async () => {
+  await withServer({}, async (t) => {
+    addUser(t.db, { id: 2, role: 'manager', team: 'sales' });
+    addUser(t.db, { id: 3, role: 'manager', team: 'accounts' });
+    const insert = t.db.prepare(
+      "INSERT INTO leads (name, email, message, team) VALUES (?, 'a@mail.example', 'Hi', ?)",
+    );
+    insert.run('Sales Lead', 'sales');
+    const accountsId = Number(insert.run('Accounts Lead', 'accounts').lastInsertRowid);
+
+    const list = await t.request('/api/leads', { userId: 2 });
+    assert.deepEqual(list.body.map((l) => l.name), ['Sales Lead']);
+
+    const detail = await t.request(`/api/leads/${accountsId}`, { userId: 2 });
+    assert.equal(detail.status, 404);
+
+    const note = await t.request(`/api/leads/${accountsId}/notes`, {
+      method: 'POST', userId: 2, body: { text: 'should not land' },
+    });
+    assert.equal(note.status, 404);
+  });
+});
