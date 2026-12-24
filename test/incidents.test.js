@@ -96,3 +96,24 @@ test('manager sees only their own team, in list and detail', async () => {
     assert.equal(note.status, 404);
   });
 });
+
+// 5. Notes show up empty after the latest migration.
+test('notes written before migration 003 keep their text after migrating', () => {
+  const db = openDb(':memory:');
+  // Recreate production state: migrations 001-003 already applied.
+  db.exec('CREATE TABLE schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)');
+  for (const file of ['001_init.sql', '002_notes.sql', '003_notes_content.sql']) {
+    db.exec(readFileSync(new URL(`../server/migrations/${file}`, import.meta.url), 'utf8'));
+    db.prepare('INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)').run(file, '2026-01-01');
+  }
+  db.prepare("INSERT INTO users (id, name, email, role, team) VALUES (1, 'A', 'a@test.example', 'admin', 'sales')").run();
+  db.prepare("INSERT INTO leads (id, name, email, message, team) VALUES (1, 'L', 'l@mail.example', 'Hi', 'sales')").run();
+  // A note that existed before 003: text in body, content still NULL.
+  db.prepare("INSERT INTO notes (lead_id, author_id, body) VALUES (1, 1, 'Called, waiting on a reply.')").run();
+
+  migrate(db); // applies any newer migrations, as in production
+
+  const note = db.prepare('SELECT content FROM notes WHERE lead_id = 1').get();
+  assert.equal(note.content, 'Called, waiting on a reply.');
+  db.close();
+});
