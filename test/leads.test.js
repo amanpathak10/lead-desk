@@ -29,6 +29,18 @@ test('enquiry form rejects a missing email', async () => {
   await t.close();
 });
 
+test('enquiry form rejects an email without an @ sign', async () => {
+  const t = await startTestServer();
+  const res = await t.request('/api/leads', {
+    method: 'POST',
+    body: { name: 'A', email: 'not-an-email', message: 'Hi' },
+  });
+  assert.equal(res.status, 400);
+  assert.equal(t.db.prepare('SELECT COUNT(*) AS n FROM leads').get().n, 0);
+  assert.equal(t.db.prepare('SELECT COUNT(*) AS n FROM outbox').get().n, 0);
+  await t.close();
+});
+
 test('enquiry form rejects whitespace-only name and message', async () => {
   const t = await startTestServer();
   const res = await t.request('/api/leads', {
