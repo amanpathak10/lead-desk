@@ -117,3 +117,26 @@ test('notes written before migration 003 keep their text after migrating', () =>
   assert.equal(note.content, 'Called, waiting on a reply.');
   db.close();
 });
+
+// 6. Thank-you message twice, and the lead appears twice.
+test('double-tap with the same submission_id creates one lead and one email', async () => {
+  await withServer({}, async (t) => {
+    const body = {
+      name: 'Double Tap', email: 'tap@mail.example', message: 'Hi',
+      submission_id: 'same-submission-id',
+    };
+    const [a, b] = await Promise.all([
+      t.request('/api/leads', { method: 'POST', body }),
+      t.request('/api/leads', { method: 'POST', body }),
+    ]);
+    assert.equal(a.body.id, b.body.id);
+    assert.equal(t.db.prepare('SELECT COUNT(*) AS n FROM leads').get().n, 1);
+    assert.equal(t.db.prepare('SELECT COUNT(*) AS n FROM outbox').get().n, 1);
+
+    // A later retry of the same submission is also a no-op.
+    const retry = await t.request('/api/leads', { method: 'POST', body });
+    assert.equal(retry.body.id, a.body.id);
+    assert.equal(t.db.prepare('SELECT COUNT(*) AS n FROM leads').get().n, 1);
+    assert.equal(t.db.prepare('SELECT COUNT(*) AS n FROM outbox').get().n, 1);
+  });
+});

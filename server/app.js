@@ -36,15 +36,28 @@ export function createApp({ db, mailer = createMailer(db), clock = () => new Dat
     }
     const leadTeam = TEAMS.includes(team) ? team : 'sales';
 
+    // Insert first, email second. The form sends one submission_id per form
+    // load; with the unique index (migration 005) a double-tap or retry hits
+    // the constraint instead of creating a second lead and a second email.
+    // Previously the email went out before the insert, so every tap emailed.
+    let result;
+    try {
+      result = db
+        .prepare('INSERT INTO leads (name, email, phone, message, team, submission_id) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(name.trim(), email.trim(), phone ?? null, message.trim(), leadTeam, submission_id ?? null);
+    } catch (err) {
+      if (submission_id && /UNIQUE constraint failed/.test(err.message)) {
+        const existing = db.prepare('SELECT id FROM leads WHERE submission_id = ?').get(submission_id);
+        return res.status(200).json({ id: existing.id, duplicate: true });
+      }
+      throw err;
+    }
+
     await mailer.send({
       to: email,
       subject: 'Thanks for your enquiry',
       body: `Hi ${name.trim()}, thanks for getting in touch. Our ${leadTeam} team will reply shortly.`,
     });
-
-    const result = db
-      .prepare('INSERT INTO leads (name, email, phone, message, team, submission_id) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(name.trim(), email.trim(), phone ?? null, message.trim(), leadTeam, submission_id ?? null);
 
     res.status(201).json({ id: Number(result.lastInsertRowid) });
   });
