@@ -3,6 +3,8 @@ const SALES_HEAD = 'sales-head@leaddesk.example';
 
 // The daily summary covers "yesterday" in India (IST).
 export function digestWindow(now = new Date()) {
+  // Shifting by the IST offset before taking the ISO date gives the
+  // calendar date in IST; subtracting 24 hours first makes it yesterday's.
   const ymd = new Date(now.getTime() - 24 * 60 * 60 * 1000 + IST_OFFSET_MS).toISOString().slice(0, 10);
   // Pin both ends to IST explicitly: the server's own timezone is not IST
   // (Lambda clocks run in UTC even in the Mumbai region), so a bare
