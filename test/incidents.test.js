@@ -43,3 +43,32 @@ test('leads-today count comes from the database, not process memory', async () =
     assert.equal(res.body.leadsToday, 1);
   });
 });
+
+// 3. Leads list takes seconds with a few hundred leads.
+test('leads list uses a constant number of queries, not one per lead', async () => {
+  await withServer({}, async (t) => {
+    addUser(t.db, { id: 1, role: 'admin', team: 'sales' });
+    addUser(t.db, { id: 2, role: 'manager', team: 'sales' });
+    const insertLead = t.db.prepare(
+      "INSERT INTO leads (name, email, message, team, owner_id) VALUES (?, 'a@mail.example', 'Hi', 'sales', 2)",
+    );
+    const insertNote = t.db.prepare(
+      "INSERT INTO notes (lead_id, author_id, body, content) VALUES (?, 2, 'n', 'n')",
+    );
+    for (let i = 0; i < 50; i++) {
+      const { lastInsertRowid } = insertLead.run(`Lead ${i}`);
+      insertNote.run(lastInsertRowid);
+      insertNote.run(lastInsertRowid);
+    }
+    // Each query is a ~10ms network round trip in production, so count them.
+    let queries = 0;
+    const original = t.db.prepare.bind(t.db);
+    t.db.prepare = (...args) => { queries += 1; return original(...args); };
+    const res = await t.request('/api/leads', { userId: 1 });
+    t.db.prepare = original;
+    assert.equal(res.body.length, 50);
+    assert.equal(res.body[0].owner_name, 'User 2');
+    assert.equal(res.body[0].notes_count, 2);
+    assert.ok(queries <= 3, `expected <=3 queries, got ${queries}`);
+  });
+});
