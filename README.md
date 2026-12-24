@@ -35,7 +35,9 @@ npm test
 
 The suite includes regression tests for the production incidents documented
 in [INCIDENTS.md](INCIDENTS.md); see [TRANSCRIPT.md](TRANSCRIPT.md) for how
-AI assistance was used during that work.
+AI assistance was used during that work. Each test starts against a fresh
+in-memory database, so no seeding is needed before running `npm test` and
+the tests never touch `data/lead-desk.db`.
 
 ## Using the app
 
